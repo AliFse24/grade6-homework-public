@@ -61,8 +61,15 @@ if (!configured) {
       });
       const data = await response.json().catch(() => null);
 
-      if (!response.ok || !data?.session?.access_token || !data?.session?.refresh_token) {
-        throw new Error("اطلاعات ورود معتبر نیست یا لینک ورود منقضی/باطل شده است.");
+      if (!response.ok) {
+        if (response.status === 400 || response.status === 401) {
+          throw new Error("رمز عبور نادرست است یا لینک ورود معتبر نیست، منقضی شده یا قبلاً استفاده شده است.");
+        }
+        const stage = typeof data?.stage === "string" ? data.stage : "نامشخص";
+        throw new Error(`خطای موقت در سرویس ورود رخ داد (کد ${response.status}، مرحله ${stage}). بعداً دوباره تلاش کنید یا به معلم اطلاع دهید.`);
+      }
+      if (!data?.session?.access_token || !data?.session?.refresh_token) {
+        throw new Error("پاسخ سرویس ورود کامل نیست. با معلم هماهنگ کنید.");
       }
 
       const { error: sessionError } = await supabase.auth.setSession({
