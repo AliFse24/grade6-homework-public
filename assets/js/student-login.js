@@ -7,6 +7,20 @@ const passwordInput = document.getElementById("student-password");
 const button = document.getElementById("student-login-button");
 const status = document.getElementById("student-login-status");
 let passwordSetupMode = false;
+const resetMode = new URLSearchParams(window.location.search).get("mode") === "reset";
+
+if (resetMode) {
+  document.title = "فراموشی رمز عبور | سامانه تکالیف پایه ششم";
+  const heading = document.querySelector(".student-auth-card h1");
+  const intro = document.querySelector(".student-auth-card > .student-muted");
+  const label = document.querySelector('label[for="student-password"]');
+  const help = document.querySelector(".student-auth-card .student-help");
+  if (heading) heading.textContent = "فراموشی رمز عبور";
+  if (intro) intro.textContent = "کد موقتی که از معلم دریافت کردی را وارد کن.";
+  if (label) label.textContent = "کد موقت";
+  if (passwordInput) passwordInput.placeholder = "کد موقت دریافتی از معلم";
+  if (help) help.textContent = "اگر کد موقت یا لینک اختصاصی را نداری، با معلم خود هماهنگ کن.";
+}
 
 function setStatus(message, kind = "") {
   status.textContent = message;
@@ -76,7 +90,7 @@ if (!configured) {
   if (!restored) {
     if (linkToken) {
       button.disabled = false;
-      setStatus("کد موقت را که از معلم دریافت کرده‌ای وارد کن.");
+      setStatus(resetMode ? "کد موقت را که از معلم دریافت کردی وارد کن." : "لینک ورود شناسایی شد. رمز عبور خود را وارد کن.");
     } else {
       button.disabled = true;
       setStatus("برای ورود نخستین بار یا پس از بازنشانی رمز، لینک اختصاصی را از معلم دریافت کن.", "error");
@@ -87,7 +101,7 @@ if (!configured) {
     event.preventDefault();
     if (passwordSetupMode) return;
     if (!linkToken) {
-      setStatus("برای ورود اولیه، لینک اختصاصی را از معلم دریافت کن.", "error");
+      setStatus(resetMode ? "لینک بازنشانی معتبر نیست؛ از معلم لینک تازه دریافت کن." : "برای ورود اولیه، لینک اختصاصی را از معلم دریافت کن.", "error");
       return;
     }
     const password = passwordInput.value;
