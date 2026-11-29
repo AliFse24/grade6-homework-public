@@ -295,6 +295,7 @@ async function loadStudentsIntoPage() {
     const activeCount = rows.filter(row => row.is_active).length;
     const assessedCount = rows.filter(row => row.levels.length > 0).length;
     summary.innerHTML = studentMetricCards(rows.length,activeCount,assessedCount);
+    // Keep only the latest issued URL in this tab session so a dashboard refresh does not lose it.
     const storedLoginLinkKey = "grade6-current-login-link";
     let currentLoginLink = null;
     try {
