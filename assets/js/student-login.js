@@ -157,8 +157,10 @@ function showPasswordSetup(supabase) {
     try {
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) throw updateError;
-      const { error: completeError } = await supabase.rpc("complete_student_password_setup");
-      if (completeError) throw completeError;
+      const { data: completion, error: completeError } = await supabase.functions.invoke("student-password-setup", {
+        body: { action: "complete_setup" }
+      });
+      if (completeError || !completion?.success) throw completeError || new Error("password_setup_not_completed");
       setStatus("رمز اختصاصی ثبت شد. در حال ورود به پنل…", "success");
       window.location.replace("./student.html");
     } catch (error) {
