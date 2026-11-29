@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#122a35">
+  <meta name="robots" content="noindex,nofollow">
+  <title>ورود دانش‌آموز | سامانه تکالیف پایه ششم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./assets/css/student.css">
+  <script src="./assets/js/config.js"></script>
+  <script type="module" src="./assets/js/student-login.js"></script>
+</head>
+<body>
+  <main id="app" class="student-auth-shell">
+    <section class="student-auth-card">
+      <div class="student-brand-mark">۶</div>
+      <p class="student-eyebrow">سامانه تکالیف تعاملی و هوشمند</p>
+      <h1>ورود دانش‌آموز</h1>
+      <p class="student-muted">برای ورود، لینک اختصاصی و رمز عبوری را که از معلم دریافت کرده‌اید وارد کنید.</p>
+      <form id="student-login-form" class="student-form">
+        <label for="student-password">رمز عبور</label>
+        <input id="student-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="رمز عبور اختصاصی">
+        <button id="student-login-button" class="student-primary-button" type="submit">ورود به پنل</button>
+      </form>
+      <p id="student-login-status" class="student-status" role="status" aria-live="polite">در حال بررسی لینک ورود…</p>
+      <p class="student-help">اگر لینک ورود یا رمز عبور را ندارید، با معلم خود هماهنگ کنید.</p>
+    </section>
+  </main>
+</body>
+</html>
