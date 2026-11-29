@@ -62,10 +62,19 @@ if (!configured) {
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        if (response.status === 400 || response.status === 401) {
-          throw new Error("رمز عبور نادرست است یا لینک ورود معتبر نیست، منقضی شده یا قبلاً استفاده شده است.");
-        }
         const stage = typeof data?.stage === "string" ? data.stage : "نامشخص";
+        if (response.status === 401 && stage === "resolve_login_link") {
+          throw new Error("لینک ورود معتبر یا فعال نیست. از معلم لینک تازه بگیرید.");
+        }
+        if (response.status === 401 && stage === "password_authentication") {
+          throw new Error("رمز عبور این حساب در Supabase Auth تأیید نشد. رمز فعلی حساب را بررسی کنید.");
+        }
+        if (response.status === 401 && stage === "consume_login_link") {
+          throw new Error("رمز عبور تأیید شد، اما ثبت نهایی لینک انجام نشد. لینک تازه لازم است.");
+        }
+        if (response.status === 400 || response.status === 401) {
+          throw new Error(`ورود رد شد (مرحله: ${stage}). با معلم هماهنگ کنید.`);
+        }
         throw new Error(`خطای موقت در سرویس ورود رخ داد (کد ${response.status}، مرحله ${stage}). بعداً دوباره تلاش کنید یا به معلم اطلاع دهید.`);
       }
       if (!data?.session?.access_token || !data?.session?.refresh_token) {
