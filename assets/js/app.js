@@ -353,8 +353,8 @@ async function loadStudentsIntoPage() {
       }
       const loginLinkPanel = currentLoginLink ? `
         <section class="login-link-result" aria-live="polite">
-          <div class="login-link-result-head"><strong>لینک ورود دانش‌آموز ${escapeHtml(currentLoginLink.studentCode)}</strong><span class="tag">اعتبار: ۷ روز</span></div>
-          <p>این لینک یک‌بارمصرف است. دانش‌آموز برای ورود باید رمز فعلی خود را وارد کند.</p>
+          <div class="login-link-result-head"><strong>${currentLoginLink.purpose === "reset" ? "لینک فراموشی رمز عبور" : "لینک ورود دانش‌آموز"} ${escapeHtml(currentLoginLink.studentCode)}</strong><span class="tag">اعتبار: ۷ روز</span></div>
+          <p>${currentLoginLink.purpose === "reset" ? "این لینک مخصوص ورود با کد موقت و تعیین رمز شخصی جدید است؛ لینک و رمز موقت را هر دو به دانش‌آموز تحویل دهید." : "این لینک برای ورود دانش‌آموز است و با رمز عبور فعلی او استفاده می‌شود."}</p>
           ${currentTempPassword ? `<div class="login-link-field"><input type="text" readonly dir="ltr" value="${escapeHtml(currentTempPassword)}" aria-label="رمز موقت دانش‌آموز"><button class="btn btn-primary" id="copy-temp-password" type="button">کپی رمز موقت</button></div><p class="login-link-copy-status">این رمز فقط برای ورود بعدی است؛ دانش‌آموز پس از ورود باید رمز شخصی خود را تعیین کند. رمز موقت پس از خروج از این صفحه دوباره نمایش داده نمی‌شود.</p>` : ""}
           <div class="login-link-field">
             <input id="issued-login-url" type="text" readonly dir="ltr" value="${escapeHtml(currentLoginLink.url)}" aria-label="لینک ورود صادرشده">
