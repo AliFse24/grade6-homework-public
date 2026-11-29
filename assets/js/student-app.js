@@ -81,13 +81,19 @@ async function boot() {
 
   const { data: student, error: studentError } = await supabase
     .from("students")
-    .select("id,student_code,class_label,is_active")
+    .select("id,student_code,class_label,is_active,must_change_password")
     .eq("profile_id", userData.user.id)
     .maybeSingle();
 
   if (studentError || !student || !student.is_active) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     showMessage("حساب دانش‌آموز فعال نیست. با معلم هماهنگ کنید.");
+    return;
+  }
+
+  if (student.must_change_password) {
+    await supabase.auth.signOut({ scope: "local" });
+    window.location.replace("./login.html");
     return;
   }
 
