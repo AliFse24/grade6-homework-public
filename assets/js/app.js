@@ -295,7 +295,23 @@ async function loadStudentsIntoPage() {
     const activeCount = rows.filter(row => row.is_active).length;
     const assessedCount = rows.filter(row => row.levels.length > 0).length;
     summary.innerHTML = studentMetricCards(rows.length,activeCount,assessedCount);
+    const storedLoginLinkKey = "grade6-current-login-link";
     let currentLoginLink = null;
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(storedLoginLinkKey) || "null");
+      const expectedPrefix = "https://alifse24.github.io/grade6-homework-public/login.html#/";
+      if (stored && typeof stored.url === "string" &&
+          stored.url.startsWith(expectedPrefix) &&
+          /^[A-Za-z0-9_-]{43}$/.test(stored.url.slice(expectedPrefix.length)) &&
+          typeof stored.studentCode === "string" &&
+          typeof stored.expiresAt === "number" && stored.expiresAt > Date.now()) {
+        currentLoginLink = { studentCode: stored.studentCode, url: stored.url };
+      } else {
+        sessionStorage.removeItem(storedLoginLinkKey);
+      }
+    } catch {
+      currentLoginLink = null;
+    }
     const draw = () => {
       const query = (document.getElementById("student-search")?.value || "").trim().toLocaleLowerCase("fa");
       const status = document.getElementById("student-status-filter")?.value || "all";
@@ -378,6 +394,15 @@ async function loadStudentsIntoPage() {
           : "";
         if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error("نشانی برگشتی سرور معتبر نیست؛ لینک نمایش داده نشد.");
         currentLoginLink = { studentCode: data.studentCode, url: issuedUrl };
+        try {
+          sessionStorage.setItem(storedLoginLinkKey, JSON.stringify({
+            studentCode: data.studentCode,
+            url: issuedUrl,
+            expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000
+          }));
+        } catch {
+          // Link remains available in the current page even if tab storage is unavailable.
+        }
         draw();
       } catch (error) {
         window.alert(error.message || "صدور لینک ورود ناموفق بود.");
