@@ -326,7 +326,7 @@ async function loadStudentsIntoPage() {
           /^[A-Za-z0-9_-]{43}$/.test(stored.url.slice(expectedPrefix.length)) &&
           typeof stored.studentCode === "string" &&
           typeof stored.expiresAt === "number" && stored.expiresAt > Date.now()) {
-        currentLoginLink = { studentCode: stored.studentCode, url: stored.url };
+        currentLoginLink = { studentCode: stored.studentCode, url: stored.url, purpose: stored.purpose === "reset" ? "reset" : "login" };
       } else {
         sessionStorage.removeItem(storedLoginLinkKey);
       }
@@ -402,11 +402,19 @@ async function loadStudentsIntoPage() {
           const expectedPrefix = "https://alifse24.github.io/grade6-homework-public/login.html#/";
           const token = data.loginUrl.startsWith(expectedPrefix) ? data.loginUrl.slice(expectedPrefix.length) : "";
           if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error("لینک برگشتی سرور معتبر نیست.");
-          currentLoginLink = { studentCode: data.studentCode, url: data.loginUrl };
+          const resetLoginUrl = new URL(data.loginUrl);
+          if (resetLoginUrl.origin !== "https://alifse24.github.io" ||
+              resetLoginUrl.pathname !== "/grade6-homework-public/login.html" ||
+              !/^#\/[A-Za-z0-9_-]{43}$/.test(resetLoginUrl.hash)) {
+            throw new Error("لینک برگشتی سرور معتبر نیست.");
+          }
+          resetLoginUrl.searchParams.set("mode", "reset");
+          const resetUrl = resetLoginUrl.toString();
+          currentLoginLink = { studentCode: data.studentCode, url: resetUrl, purpose: "reset" };
           currentTempPassword = data.temporaryPassword;
           try {
             sessionStorage.setItem(storedLoginLinkKey, JSON.stringify({
-              studentCode: data.studentCode, url: data.loginUrl,
+              studentCode: data.studentCode, url: resetUrl, purpose: "reset",
               expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000
             }));
           } catch {}
@@ -449,18 +457,20 @@ async function loadStudentsIntoPage() {
           const detail = serverFailure || error?.message || "unknown";
           throw new Error("صدور لینک ناموفق بود. کد خطا: " + detail);
         }
-        const expectedPrefix = "https://alifse24.github.io/grade6-homework-public/login.html#/";
         const issuedUrl = data.loginUrl;
-        const token = typeof issuedUrl === "string" && issuedUrl.startsWith(expectedPrefix)
-          ? issuedUrl.slice(expectedPrefix.length)
-          : "";
-        if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error("نشانی برگشتی سرور معتبر نیست؛ لینک نمایش داده نشد.");
-        currentLoginLink = { studentCode: data.studentCode, url: issuedUrl };
+        const parsedLoginUrl = new URL(issuedUrl);
+        if (parsedLoginUrl.origin !== "https://alifse24.github.io" ||
+            parsedLoginUrl.pathname !== "/grade6-homework-public/login.html" ||
+            !/^#\/[A-Za-z0-9_-]{43}$/.test(parsedLoginUrl.hash)) {
+          throw new Error("نشانی برگشتی سرور معتبر نیست؛ لینک نمایش داده نشد.");
+        }
+        currentLoginLink = { studentCode: data.studentCode, url: issuedUrl, purpose: "login" };
         currentTempPassword = null;
         try {
           sessionStorage.setItem(storedLoginLinkKey, JSON.stringify({
             studentCode: data.studentCode,
             url: issuedUrl,
+            purpose: "login",
             expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000
           }));
         } catch {
