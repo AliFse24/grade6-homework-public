@@ -352,7 +352,25 @@ async function loadStudentsIntoPage() {
         const { data, error } = await supabase.functions.invoke("student-admin", {
           body: { action: "issue_login_link", studentId }
         });
-        if (error || !data?.success) throw new Error("صدور لینک انجام نشد. نشست معلم و اتصال سرور را بررسی کنید.");
+        let serverFailure = data?.error || "";
+        if (error) {
+          try {
+            const response = error.context;
+            if (response && typeof response.clone === "function") {
+              const payload = await response.clone().json();
+              serverFailure = payload?.error || serverFailure;
+              if (payload?.stage) serverFailure += " / " + payload.stage;
+            }
+          } catch {}
+          console.error("Student login link issuance failed", {
+            status: error.context?.status,
+            code: serverFailure || "unavailable"
+          });
+        }
+        if (error || !data?.success) {
+          const detail = serverFailure || error?.message || "unknown";
+          throw new Error("صدور لینک ناموفق بود. کد خطا: " + detail);
+        }
         const expectedPrefix = "https://alifse24.github.io/grade6-homework-public/login.html#/";
         const issuedUrl = data.loginUrl;
         const token = typeof issuedUrl === "string" && issuedUrl.startsWith(expectedPrefix)
