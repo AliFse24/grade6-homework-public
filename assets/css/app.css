@@ -144,3 +144,12 @@ body{overflow-x:hidden}
 .student-admin-status.ok{color:var(--green)}
 .student-admin-status.warn{color:#946b2e}
 @media(max-width:600px){.student-admin-tools{grid-template-columns:1fr}.student-admin-tools button{width:100%}}
+
+.login-link-result{margin:0 0 14px;padding:16px;border:1px solid var(--line);border-radius:13px;background:#fff}
+.login-link-result-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.login-link-result p{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.9}
+.login-link-field{display:flex;gap:8px;margin-top:10px}
+.login-link-field input{min-width:0;flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#f8faf9;font-size:11px}
+.login-link-copy-status{min-height:18px}
+.issue-login-link{white-space:nowrap;padding:9px 12px;font-size:11px}
+@media(max-width:640px){.login-link-field{flex-direction:column}.login-link-field .btn{width:100%}}
