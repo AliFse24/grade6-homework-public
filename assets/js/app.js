@@ -58,6 +58,7 @@ function renderLogin(message = "", configError = false) {
           <div class="field"><label for="email">ایمیل حساب معلم</label><input id="email" name="email" type="email" autocomplete="username" required placeholder="teacher@example.com"></div>
           <div class="field"><label for="password">رمز عبور</label><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="رمز عبور حساب"></div>
           <button class="btn btn-primary btn-block" id="login-button" type="submit" ${configError ? "disabled" : ""}>ورود به پنل</button>
+          <button type="button" id="forgot-password-button" style="border:0;background:transparent;color:var(--green);padding:12px 0 0;font-size:12px;text-align:right;width:100%" ${configError ? "disabled" : ""}>فراموشی رمز عبور؟</button>
           <div class="message" id="login-message">${escapeHtml(message)}</div>
           ${configError ? '<div class="notice">برای فعال‌سازی ورود، مقدار Publishable key پروژه را در فایل assets/js/config.js قرار دهید. از کلید Secret یا service_role استفاده نکنید.</div>' : ""}
         </form>
@@ -65,6 +66,24 @@ function renderLogin(message = "", configError = false) {
     </div>`;
   const form = document.getElementById("login-form");
   if (!form || configError) return;
+  document.getElementById("forgot-password-button")?.addEventListener("click", async () => {
+    const email = String(form.email.value || "").trim();
+    const message = document.getElementById("login-message");
+    if (!email) { message.textContent = "ابتدا ایمیل حساب معلم را وارد کنید."; return; }
+    const button = document.getElementById("forgot-password-button");
+    button.disabled = true;
+    try {
+      const redirectTo = new URL("./reset-password.html", window.location.href).toString();
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw error;
+      message.className = "message ok";
+      message.textContent = "اگر این ایمیل به حساب معلم متصل باشد، پیام بازیابی ارسال می‌شود. صندوق ورودی و هرزنامه را بررسی کنید.";
+    } catch (error) {
+      message.className = "message";
+      message.textContent = "ارسال درخواست بازیابی انجام نشد. تنظیمات ایمیل و نشانی مجاز بازگشت در Supabase باید بررسی شود.";
+      console.error("Teacher password recovery request failed", error?.code || "unknown");
+    } finally { button.disabled = false; }
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = document.getElementById("login-button");
@@ -298,6 +317,7 @@ async function loadStudentsIntoPage() {
     // Keep only the latest issued URL in this tab session so a dashboard refresh does not lose it.
     const storedLoginLinkKey = "grade6-current-login-link";
     let currentLoginLink = null;
+    let currentTempPassword = null;
     try {
       const stored = JSON.parse(sessionStorage.getItem(storedLoginLinkKey) || "null");
       const expectedPrefix = "https://alifse24.github.io/grade6-homework-public/login.html#/";
@@ -328,7 +348,8 @@ async function loadStudentsIntoPage() {
       const loginLinkPanel = currentLoginLink ? `
         <section class="login-link-result" aria-live="polite">
           <div class="login-link-result-head"><strong>لینک ورود دانش‌آموز ${escapeHtml(currentLoginLink.studentCode)}</strong><span class="tag">اعتبار: ۷ روز</span></div>
-          <p>این لینک یک‌بارمصرف است. آن را فقط در اختیار دانش‌آموز موردنظر قرار دهید؛ رمز عبور فعلی نیز لازم است.</p>
+          <p>این لینک یک‌بارمصرف است. دانش‌آموز برای ورود باید رمز فعلی خود را وارد کند.</p>
+          ${currentTempPassword ? `<div class="login-link-field"><input type="text" readonly dir="ltr" value="${escapeHtml(currentTempPassword)}" aria-label="رمز موقت دانش‌آموز"><button class="btn btn-primary" id="copy-temp-password" type="button">کپی رمز موقت</button></div><p class="login-link-copy-status">این رمز فقط برای ورود بعدی است؛ دانش‌آموز پس از ورود باید رمز شخصی خود را تعیین کند. رمز موقت پس از خروج از این صفحه دوباره نمایش داده نمی‌شود.</p>` : ""}
           <div class="login-link-field">
             <input id="issued-login-url" type="text" readonly dir="ltr" value="${escapeHtml(currentLoginLink.url)}" aria-label="لینک ورود صادرشده">
             <button class="btn btn-primary" id="copy-login-link" type="button">کپی لینک</button>
@@ -336,11 +357,17 @@ async function loadStudentsIntoPage() {
           <p class="login-link-copy-status" id="login-link-copy-status" role="status"></p>
         </section>` : "";
       host.innerHTML = loginLinkPanel + `
-        <div class="table-wrap"><table class="data-table student-table"><thead><tr><th>کد</th><th>نام دانش‌آموز</th><th>پایه</th><th>وضعیت</th><th>سطح‌های ثبت‌شده در مباحث</th><th>لینک ورود</th></tr></thead><tbody>${filtered.map(row => `
-          <tr><td><span class="student-code">${escapeHtml(row.student_code)}</span></td><td><strong>${escapeHtml(row.full_name)}</strong></td><td>${escapeHtml(row.class_label)}</td><td><span class="tag ${row.is_active ? "" : "tag-muted"}">${row.is_active ? "فعال" : "غیرفعال"}</span></td><td class="student-levels">${row.levels.length ? row.levels.map(escapeHtml).join("<br>") : '<span class="muted-text">هنوز سطحی ثبت نشده</span>'}</td><td><button class="btn btn-primary issue-login-link" type="button" data-issue-login-link="${escapeHtml(row.id)}" ${row.is_active ? "" : "disabled"}>صدور لینک</button></td></tr>`).join("")}</tbody></table></div>
+        <div class="table-wrap"><table class="data-table student-table"><thead><tr><th>کد</th><th>نام دانش‌آموز</th><th>پایه</th><th>وضعیت</th><th>سطح‌های ثبت‌شده در مباحث</th><th>مدیریت دسترسی</th></tr></thead><tbody>${filtered.map(row => `
+          <tr><td><span class="student-code">${escapeHtml(row.student_code)}</span></td><td><strong>${escapeHtml(row.full_name)}</strong></td><td>${escapeHtml(row.class_label)}</td><td><span class="tag ${row.is_active ? "" : "tag-muted"}">${row.is_active ? "فعال" : "غیرفعال"}</span></td><td class="student-levels">${row.levels.length ? row.levels.map(escapeHtml).join("<br>") : '<span class="muted-text">هنوز سطحی ثبت نشده</span>'}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary issue-login-link" type="button" data-issue-login-link="${escapeHtml(row.id)}" ${row.is_active ? "" : "disabled"}>صدور لینک</button><button class="btn" style="background:#f5efe4;color:#795d2f" type="button" data-reset-student-password="${escapeHtml(row.id)}" ${row.is_active ? "" : "disabled"}>بازنشانی رمز</button></div></td></tr>`).join("")}</tbody></table></div>
         <div class="student-result-count">${filtered.length.toLocaleString("fa-IR")} دانش‌آموز از ${rows.length.toLocaleString("fa-IR")} نفر</div>`;
     };
     host.onclick = async (event) => {
+      const copyTempButton = event.target.closest("#copy-temp-password");
+      if (copyTempButton && currentTempPassword) {
+        try { await navigator.clipboard.writeText(currentTempPassword); copyTempButton.textContent = "کپی شد"; }
+        catch { window.alert("کپی خودکار ممکن نیست؛ رمز موقت را از فیلد نمایش‌داده‌شده انتخاب و کپی کنید."); }
+        return;
+      }
       const copyButton = event.target.closest("#copy-login-link");
       if (copyButton && currentLoginLink) {
         const input = host.querySelector("#issued-login-url");
@@ -353,6 +380,40 @@ async function loadStudentsIntoPage() {
           input?.focus();
           input?.select();
           copyStatus.textContent = "کپی خودکار انجام نشد؛ لینک انتخاب شده است. با Ctrl+C آن را کپی کنید.";
+        }
+        return;
+      }
+
+      const resetButton = event.target.closest("[data-reset-student-password]");
+      if (resetButton && !resetButton.disabled) {
+        const studentId = resetButton.dataset.resetStudentPassword;
+        if (!window.confirm("رمز فعلی دانش‌آموز بازنشانی می‌شود، نشست‌های فعال او باطل می‌شوند و یک لینک ورود تازه همراه رمز موقت صادر خواهد شد. سوابق آموزشی و تکالیف تغییر نمی‌کنند. ادامه می‌دهید؟")) return;
+        resetButton.disabled = true;
+        const oldText = resetButton.textContent;
+        resetButton.textContent = "در حال بازنشانی…";
+        try {
+          const { data, error } = await supabase.functions.invoke("student-admin", {
+            body: { action: "reset_student_password", studentId }
+          });
+          if (error || !data?.success || !data?.temporaryPassword || !data?.loginUrl) {
+            const detail = data?.error || error?.message || "unknown";
+            throw new Error("بازنشانی رمز انجام نشد: " + detail);
+          }
+          const expectedPrefix = "https://alifse24.github.io/grade6-homework-public/login.html#/";
+          const token = data.loginUrl.startsWith(expectedPrefix) ? data.loginUrl.slice(expectedPrefix.length) : "";
+          if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error("لینک برگشتی سرور معتبر نیست.");
+          currentLoginLink = { studentCode: data.studentCode, url: data.loginUrl };
+          currentTempPassword = data.temporaryPassword;
+          try {
+            sessionStorage.setItem(storedLoginLinkKey, JSON.stringify({
+              studentCode: data.studentCode, url: data.loginUrl,
+              expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000
+            }));
+          } catch {}
+          draw();
+        } catch (error) {
+          window.alert(error.message || "بازنشانی رمز ناموفق بود.");
+          if (resetButton.isConnected) { resetButton.disabled = false; resetButton.textContent = oldText; }
         }
         return;
       }
@@ -395,6 +456,7 @@ async function loadStudentsIntoPage() {
           : "";
         if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error("نشانی برگشتی سرور معتبر نیست؛ لینک نمایش داده نشد.");
         currentLoginLink = { studentCode: data.studentCode, url: issuedUrl };
+        currentTempPassword = null;
         try {
           sessionStorage.setItem(storedLoginLinkKey, JSON.stringify({
             studentCode: data.studentCode,
