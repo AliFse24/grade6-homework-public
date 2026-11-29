@@ -6,6 +6,7 @@ const form = document.getElementById("student-login-form");
 const passwordInput = document.getElementById("student-password");
 const button = document.getElementById("student-login-button");
 const status = document.getElementById("student-login-status");
+let passwordSetupMode = false;
 
 function setStatus(message, kind = "") {
   status.textContent = message;
@@ -42,6 +43,7 @@ if (!configured) {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (passwordSetupMode) return;
     const password = passwordInput.value;
     if (!password) return;
 
@@ -129,6 +131,7 @@ if (!configured) {
 }
 
 function showPasswordSetup(supabase) {
+  passwordSetupMode = true;
   form.innerHTML = `
     <label for="new-student-password">رمز اختصاصی جدید</label>
     <input id="new-student-password" type="password" autocomplete="new-password" inputmode="latin" minlength="8" maxlength="64" required placeholder="حداقل ۸ نویسه؛ فقط حروف انگلیسی و عدد">
