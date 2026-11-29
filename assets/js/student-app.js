@@ -114,8 +114,56 @@ async function boot() {
     </section>`;
 
   document.getElementById("student-logout").addEventListener("click", async () => {
-    await supabase.auth.signOut();
-    window.location.replace("./login.html");
+    const button = document.getElementById("student-logout");
+    button.disabled = true;
+    button.textContent = "در حال خروج…";
+    const { data: current } = await supabase.auth.getSession();
+    const accessToken = current?.session?.access_token;
+
+    try {
+      if (accessToken) {
+        await fetch(`${config.SUPABASE_URL}/functions/v1/student-session`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": config.SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": `Bearer ${accessToken}`
+          },
+          cache: "no-store",
+          body: JSON.stringify({ action: "logout" })
+        });
+      }
+    } catch (error) {
+      console.warn("Student server-side logout request failed");
+    } finally {
+      await supabase.auth.signOut({ scope: "local" });
+      window.location.replace("./login.html");
+    }
+  });
+
+  const revalidateVisibleSession = async () => {
+    const { data: current } = await supabase.auth.getSession();
+    if (!current?.session) {
+      window.location.replace("./login.html");
+      return;
+    }
+    const { data: currentProfile, error: validationError } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", current.session.user.id)
+      .maybeSingle();
+
+    if (!validationError && !currentProfile) {
+      await supabase.auth.signOut({ scope: "local" });
+      window.location.replace("./login.html?reason=session-invalid");
+    } else if (validationError) {
+      console.warn("Student session revalidation could not reach the database");
+    }
+  };
+
+  window.addEventListener("focus", () => { void revalidateVisibleSession(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void revalidateVisibleSession();
   });
 
   await loadAssignments(supabase, student.id);
