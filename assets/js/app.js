@@ -320,10 +320,16 @@ async function loadStudentsIntoPage() {
     let currentTempPassword = null;
     try {
       const stored = JSON.parse(sessionStorage.getItem(storedLoginLinkKey) || "null");
-      const expectedPrefix = "https://alifse24.github.io/grade6-homework-public/login.html#/";
-      if (stored && typeof stored.url === "string" &&
-          stored.url.startsWith(expectedPrefix) &&
-          /^[A-Za-z0-9_-]{43}$/.test(stored.url.slice(expectedPrefix.length)) &&
+      const storedUrl = stored && typeof stored.url === "string" ? new URL(stored.url) : null;
+      const validMode = storedUrl && (
+        (storedUrl.searchParams.size === 0) ||
+        (storedUrl.searchParams.size === 1 && storedUrl.searchParams.get("mode") === "reset")
+      );
+      if (stored && storedUrl &&
+          storedUrl.origin === "https://alifse24.github.io" &&
+          storedUrl.pathname === "/grade6-homework-public/login.html" &&
+          /^#\/[A-Za-z0-9_-]{43}$/.test(storedUrl.hash) &&
+          validMode &&
           typeof stored.studentCode === "string" &&
           typeof stored.expiresAt === "number" && stored.expiresAt > Date.now()) {
         currentLoginLink = { studentCode: stored.studentCode, url: stored.url, purpose: stored.purpose === "reset" ? "reset" : "login" };
