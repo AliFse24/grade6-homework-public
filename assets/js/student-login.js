@@ -103,7 +103,7 @@ if (!configured) {
 
       const { data: student, error: studentError } = await supabase
         .from("students")
-        .select("id,is_active")
+        .select("id,is_active,must_change_password")
         .eq("profile_id", userData.user.id)
         .maybeSingle();
 
@@ -112,6 +112,10 @@ if (!configured) {
         throw new Error("حساب دانش‌آموز فعال نیست. با معلم هماهنگ کنید.");
       }
 
+      if (student.must_change_password) {
+        showPasswordSetup(supabase);
+        return;
+      }
       setStatus("ورود موفق بود. در حال انتقال به پنل…", "success");
       window.location.replace("./student.html");
     } catch (error) {
@@ -120,6 +124,44 @@ if (!configured) {
       setStatus(error.message || "ورود انجام نشد. دوباره تلاش کنید.", "error");
       button.disabled = false;
       button.textContent = "تلاش دوباره";
+    }
+  });
+}
+
+function showPasswordSetup(supabase) {
+  form.innerHTML = `
+    <label for="new-student-password">رمز اختصاصی جدید</label>
+    <input id="new-student-password" type="password" autocomplete="new-password" inputmode="latin" minlength="8" maxlength="64" required placeholder="حداقل ۸ نویسه؛ فقط حروف انگلیسی و عدد">
+    <label for="confirm-student-password">تکرار رمز اختصاصی</label>
+    <input id="confirm-student-password" type="password" autocomplete="new-password" inputmode="latin" minlength="8" maxlength="64" required placeholder="رمز را دوباره وارد کنید">
+    <p class="student-help">رمز باید حداقل ۸ نویسه داشته باشد و فقط از حروف انگلیسی و اعداد تشکیل شود؛ دست‌کم یک حرف و یک عدد لازم است.</p>
+    <button id="save-student-password" class="student-primary-button" type="submit">ثبت رمز و ورود</button>
+  `;
+  setStatus("ورود اولیه انجام شد. اکنون رمز اختصاصی خود را تعیین کنید.");
+  const next = document.getElementById("new-student-password");
+  const confirm = document.getElementById("confirm-student-password");
+  for (const input of [next, confirm]) input.addEventListener("input", () => { input.value = input.value.replace(/[^A-Za-z0-9]/g, ""); });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const password = next.value;
+    if (!/^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]{8,64}$/.test(password)) {
+      setStatus("رمز باید حداقل ۸ نویسه و شامل حروف انگلیسی و عدد باشد؛ نماد و حروف فارسی پذیرفته نیست.", "error");
+      return;
+    }
+    if (password !== confirm.value) { setStatus("تکرار رمز با رمز جدید یکسان نیست.", "error"); return; }
+    const button = document.getElementById("save-student-password");
+    button.disabled = true; button.textContent = "در حال ثبت رمز…";
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) throw updateError;
+      const { error: completeError } = await supabase.rpc("complete_student_password_setup");
+      if (completeError) throw completeError;
+      setStatus("رمز اختصاصی ثبت شد. در حال ورود به پنل…", "success");
+      window.location.replace("./student.html");
+    } catch (error) {
+      console.error("Student password setup failed", error?.code || "unknown");
+      setStatus("ثبت رمز کامل نشد. اتصال را بررسی کنید و دوباره تلاش کنید؛ در صورت تداوم خطا با معلم هماهنگ کنید.", "error");
+      button.disabled = false; button.textContent = "تلاش دوباره";
     }
   });
 }
