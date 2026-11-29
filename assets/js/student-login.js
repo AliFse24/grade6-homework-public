@@ -69,8 +69,8 @@ if (!configured) {
         if (response.status === 401 && stage === "password_authentication") {
           throw new Error("رمز عبور این حساب در Supabase Auth تأیید نشد. رمز فعلی حساب را بررسی کنید.");
         }
-        if (response.status === 401 && stage === "consume_login_link") {
-          throw new Error("رمز عبور تأیید شد، اما ثبت نهایی لینک انجام نشد. لینک تازه لازم است.");
+        if (response.status === 401 && stage === "session_registration") {
+          throw new Error("اعتبار لینک یا نشست ورود تأیید نشد. از معلم لینک تازه بگیرید.");
         }
         if (response.status === 400 || response.status === 401) {
           throw new Error(`ورود رد شد (مرحله: ${stage}). با معلم هماهنگ کنید.`);
