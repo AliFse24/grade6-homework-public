@@ -199,7 +199,7 @@ async function renderStudents(content) {
     </div>
     <div id="students-summary" class="student-summary"><div class="loading-line">در حال دریافت فهرست دانش‌آموزان…</div></div>
     <div id="students-table-host"></div>
-    <div class="notice">صدور لینک ورود از این پنل هنوز فعال نشده است. این بخش فعلاً فقط اطلاعات دانش‌آموزان را نمایش می‌دهد و هیچ حسابی ایجاد یا تغییر نمی‌دهد.</div>`;
+    <div class="notice">۱۷ حساب دانش‌آموزی از قبل ثبت شده‌اند. برای هر دانش‌آموز فعال می‌توانید لینک ورود یک‌بارمصرف صادر کنید. لینک جدید، لینک فعال قبلی همان دانش‌آموز را باطل می‌کند؛ اعتبار لینک ۷ روز است و دانش‌آموز برای ورود به رمز عبور فعلی خود نیز نیاز دارد.</div>`;
   document.getElementById("refresh-students").addEventListener("click", () => loadStudentsIntoPage());
   document.getElementById("test-student-admin").addEventListener("click", testStudentAdminConnection);
   await loadStudentsIntoPage();
@@ -295,6 +295,7 @@ async function loadStudentsIntoPage() {
     const activeCount = rows.filter(row => row.is_active).length;
     const assessedCount = rows.filter(row => row.levels.length > 0).length;
     summary.innerHTML = studentMetricCards(rows.length,activeCount,assessedCount);
+    let currentLoginLink = null;
     const draw = () => {
       const query = (document.getElementById("student-search")?.value || "").trim().toLocaleLowerCase("fa");
       const status = document.getElementById("student-status-filter")?.value || "all";
@@ -307,8 +308,66 @@ async function loadStudentsIntoPage() {
         host.innerHTML = '<div class="panel"><div class="empty"><strong>نتیجه‌ای پیدا نشد.</strong>عبارت جست‌وجو یا فیلتر وضعیت را تغییر دهید.</div></div>';
         return;
       }
-      host.innerHTML = `<div class="table-wrap"><table class="data-table student-table"><thead><tr><th>کد</th><th>نام دانش‌آموز</th><th>پایه</th><th>وضعیت</th><th>سطح‌های ثبت‌شده در مباحث</th></tr></thead><tbody>${filtered.map(row => `
-        <tr><td><span class="student-code">${escapeHtml(row.student_code)}</span></td><td><strong>${escapeHtml(row.full_name)}</strong></td><td>${escapeHtml(row.class_label)}</td><td><span class="tag ${row.is_active ? "" : "tag-muted"}">${row.is_active ? "فعال" : "غیرفعال"}</span></td><td class="student-levels">${row.levels.length ? row.levels.map(escapeHtml).join("<br>") : '<span class="muted-text">هنوز سطحی ثبت نشده</span>'}</td></tr>`).join("")}</tbody></table></div><div class="student-result-count">${filtered.length.toLocaleString("fa-IR")} دانش‌آموز از ${rows.length.toLocaleString("fa-IR")} نفر</div>`;
+      const loginLinkPanel = currentLoginLink ? `
+        <section class="login-link-result" aria-live="polite">
+          <div class="login-link-result-head"><strong>لینک ورود دانش‌آموز ${escapeHtml(currentLoginLink.studentCode)}</strong><span class="tag">اعتبار: ۷ روز</span></div>
+          <p>این لینک یک‌بارمصرف است. آن را فقط در اختیار دانش‌آموز موردنظر قرار دهید؛ رمز عبور فعلی نیز لازم است.</p>
+          <div class="login-link-field">
+            <input id="issued-login-url" type="text" readonly dir="ltr" value="${escapeHtml(currentLoginLink.url)}" aria-label="لینک ورود صادرشده">
+            <button class="btn btn-primary" id="copy-login-link" type="button">کپی لینک</button>
+          </div>
+          <p class="login-link-copy-status" id="login-link-copy-status" role="status"></p>
+        </section>` : "";
+      host.innerHTML = loginLinkPanel + `
+        <div class="table-wrap"><table class="data-table student-table"><thead><tr><th>کد</th><th>نام دانش‌آموز</th><th>پایه</th><th>وضعیت</th><th>سطح‌های ثبت‌شده در مباحث</th><th>لینک ورود</th></tr></thead><tbody>${filtered.map(row => `
+          <tr><td><span class="student-code">${escapeHtml(row.student_code)}</span></td><td><strong>${escapeHtml(row.full_name)}</strong></td><td>${escapeHtml(row.class_label)}</td><td><span class="tag ${row.is_active ? "" : "tag-muted"}">${row.is_active ? "فعال" : "غیرفعال"}</span></td><td class="student-levels">${row.levels.length ? row.levels.map(escapeHtml).join("<br>") : '<span class="muted-text">هنوز سطحی ثبت نشده</span>'}</td><td><button class="btn btn-primary issue-login-link" type="button" data-issue-login-link="${escapeHtml(row.id)}" ${row.is_active ? "" : "disabled"}>صدور لینک</button></td></tr>`).join("")}</tbody></table></div>
+        <div class="student-result-count">${filtered.length.toLocaleString("fa-IR")} دانش‌آموز از ${rows.length.toLocaleString("fa-IR")} نفر</div>`;
+    };
+    host.onclick = async (event) => {
+      const copyButton = event.target.closest("#copy-login-link");
+      if (copyButton && currentLoginLink) {
+        const input = host.querySelector("#issued-login-url");
+        const copyStatus = host.querySelector("#login-link-copy-status");
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
+          await navigator.clipboard.writeText(currentLoginLink.url);
+          copyStatus.textContent = "لینک کپی شد. آن را فقط در اختیار دانش‌آموز موردنظر قرار دهید.";
+        } catch {
+          input?.focus();
+          input?.select();
+          copyStatus.textContent = "کپی خودکار انجام نشد؛ لینک انتخاب شده است. با Ctrl+C آن را کپی کنید.";
+        }
+        return;
+      }
+
+      const issueButton = event.target.closest("[data-issue-login-link]");
+      if (!issueButton || issueButton.disabled) return;
+      const studentId = issueButton.dataset.issueLoginLink;
+      if (!window.confirm("با صدور لینک جدید، لینک فعال قبلی این دانش‌آموز باطل می‌شود. لینک جدید ۷ روز اعتبار دارد. ادامه می‌دهید؟")) return;
+
+      issueButton.disabled = true;
+      const originalText = issueButton.textContent;
+      issueButton.textContent = "در حال صدور…";
+      try {
+        const { data, error } = await supabase.functions.invoke("student-admin", {
+          body: { action: "issue_login_link", studentId }
+        });
+        if (error || !data?.success) throw new Error("صدور لینک انجام نشد. نشست معلم و اتصال سرور را بررسی کنید.");
+        const expectedPrefix = "https://alifse24.github.io/grade6-homework-public/login.html#/";
+        const issuedUrl = data.loginUrl;
+        const token = typeof issuedUrl === "string" && issuedUrl.startsWith(expectedPrefix)
+          ? issuedUrl.slice(expectedPrefix.length)
+          : "";
+        if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error("نشانی برگشتی سرور معتبر نیست؛ لینک نمایش داده نشد.");
+        currentLoginLink = { studentCode: data.studentCode, url: issuedUrl };
+        draw();
+      } catch (error) {
+        window.alert(error.message || "صدور لینک ورود ناموفق بود.");
+        if (issueButton.isConnected) {
+          issueButton.disabled = false;
+          issueButton.textContent = originalText;
+        }
+      }
     };
     document.getElementById("student-search").addEventListener("input",draw);
     document.getElementById("student-status-filter").addEventListener("change",draw);
@@ -348,7 +407,7 @@ function renderOverview(content) {
         </div>
       </section>
     </div>
-    <div class="notice">اطلاعات این داشبورد مستقیماً از Supabase دریافت می‌شود. در حال حاضر درس، مبحث و تکلیف آموزشی ثبت نشده است؛ تعداد دانش‌آموزان از داده زنده پایگاه داده خوانده می‌شود.</div>`;
+    <div class="notice">اطلاعات این داشبورد مستقیماً از Supabase دریافت می‌شود. در حال حاضر ${Number(counts.students).toLocaleString("fa-IR")} دانش‌آموز ثبت شده‌اند؛ درس، مبحث و تکلیف هنوز تعریف نشده‌اند. اعداد داشبورد وضعیت واقعی پایگاه داده را نشان می‌دهند.</div>`;
   content.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view)));
 }
 
