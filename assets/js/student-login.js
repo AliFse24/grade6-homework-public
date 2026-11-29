@@ -26,9 +26,6 @@ const linkToken = readLoginToken();
 if (!configured) {
   button.disabled = true;
   setStatus("تنظیمات اتصال سامانه کامل نیست. با معلم هماهنگ کنید.", "error");
-} else if (!linkToken) {
-  button.disabled = true;
-  setStatus("لینک اختصاصی معتبر نیست یا کد ورود آن وجود ندارد. لینک اصلی را دوباره باز کنید.", "error");
 } else {
   const supabase = createClient(config.SUPABASE_URL, config.SUPABASE_PUBLISHABLE_KEY, {
     auth: {
@@ -39,11 +36,60 @@ if (!configured) {
     }
   });
 
-  setStatus("لینک ورود شناسایی شد. رمز عبور خود را وارد کنید.");
+  button.disabled = true;
+  setStatus("در حال بررسی نشست ذخیره‌شده…");
+
+  async function restoreSavedStudentSession() {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !sessionData?.session) return false;
+
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData?.user) {
+      await supabase.auth.signOut({ scope: "local" });
+      return false;
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("id,role")
+      .eq("id", userData.user.id)
+      .maybeSingle();
+
+    const { data: student, error: studentError } = await supabase
+      .from("students")
+      .select("id,is_active,must_change_password")
+      .eq("profile_id", userData.user.id)
+      .maybeSingle();
+
+    if (profileError || studentError || !profile || profile.role !== "student" ||
+        !student || !student.is_active || student.must_change_password) {
+      await supabase.auth.signOut({ scope: "local" });
+      return false;
+    }
+
+    setStatus("نشست ذخیره‌شده معتبر است. در حال ورود به پنل…", "success");
+    window.location.replace("./student.html");
+    return true;
+  }
+
+  const restored = await restoreSavedStudentSession();
+  if (!restored) {
+    if (linkToken) {
+      button.disabled = false;
+      setStatus("کد موقت را که از معلم دریافت کرده‌ای وارد کن.");
+    } else {
+      button.disabled = true;
+      setStatus("برای ورود نخستین بار یا پس از بازنشانی رمز، لینک اختصاصی را از معلم دریافت کن.", "error");
+    }
+  }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (passwordSetupMode) return;
+    if (!linkToken) {
+      setStatus("برای ورود اولیه، لینک اختصاصی را از معلم دریافت کن.", "error");
+      return;
+    }
     const password = passwordInput.value;
     if (!password) return;
 
@@ -69,7 +115,7 @@ if (!configured) {
           throw new Error("لینک ورود معتبر یا فعال نیست. از معلم لینک تازه بگیرید.");
         }
         if (response.status === 401 && stage === "password_authentication") {
-          throw new Error("رمز عبور این حساب در Supabase Auth تأیید نشد. رمز فعلی حساب را بررسی کنید.");
+          throw new Error("رمز واردشده صحیح نیست. دوباره بررسی کن.");
         }
         if (response.status === 401 && stage === "session_registration") {
           throw new Error("اعتبار لینک یا نشست ورود تأیید نشد. از معلم لینک تازه بگیرید.");
@@ -133,6 +179,8 @@ if (!configured) {
 function showPasswordSetup(supabase) {
   passwordSetupMode = true;
   form.innerHTML = `
+    <h2 class="student-form-title">تعیین رمز عبور جدید</h2>
+    <p class="student-help">کد موقتی که از معلم دریافت کردی تأیید شد. حالا رمز شخصی خودت را تعیین کن.</p>
     <label for="new-student-password">رمز اختصاصی جدید</label>
     <input id="new-student-password" type="password" autocomplete="new-password" inputmode="latin" minlength="8" maxlength="64" required placeholder="حداقل ۸ نویسه؛ فقط حروف انگلیسی و عدد">
     <label for="confirm-student-password">تکرار رمز اختصاصی</label>
